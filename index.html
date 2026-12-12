@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Consulte seu crédito</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1b1d2a;--mut:#6b7085;--ac:#5b3df5}
+@media(prefers-color-scheme:dark){:root{--bg:#14151d;--card:#1f2130;--tx:#f1f2f8;--mut:#9a9eb5}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
+.c{background:var(--card);padding:28px;border-radius:18px;width:100%;max-width:400px;box-shadow:0 8px 30px #0002;text-align:center}
+h1{font-size:1.3rem;margin:0 0 6px}p{color:var(--mut);margin:0 0 18px;font-size:.95rem}
+input{width:100%;padding:14px;font-size:1.05rem;border-radius:10px;border:1px solid #8884;background:transparent;color:var(--tx);margin-bottom:12px}
+button{width:100%;padding:14px;font-size:1.05rem;border:0;border-radius:10px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer}
+#r{margin-top:20px}.v{font-size:2.4rem;font-weight:800;color:var(--ac)}.e{color:#d33}
+</style></head><body><div class="c">
+<h1>💳 Consulte seu crédito</h1><p>Digite seu código (ex.: João 123)</p>
+<input id="cod" placeholder="Seu código" autocomplete="off">
+<button id="b">Consultar</button><div id="r"></div></div>
+<script>
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+async function hash(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+async function go(){
+ const r=document.getElementById("r"),c=norm(document.getElementById("cod").value);
+ if(!c){r.innerHTML='<span class="e">Digite seu código.</span>';return}
+ try{
+  const d=await (await fetch("creditos.json?"+Date.now())).json(),h=await hash(c),x=d.clientes.find(k=>k.h===h);
+  r.innerHTML=x?`<p>Olá, ${x.nome}!</p><div class="v">${brl(x.saldo)}</div><p>de crédito disponível<br>Atualizado em ${d.atualizado.split("-").reverse().join("/")}</p>`:'<span class="e">Código não encontrado. Confira com a loja.</span>';
+ }catch(e){r.innerHTML='<span class="e">Não foi possível consultar agora.</span>'}
+}
+document.getElementById("b").onclick=go;
+document.getElementById("cod").onkeydown=e=>{if(e.key==="Enter")go()};
+</script></body></html>

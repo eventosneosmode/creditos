@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin - Créditos</title>
+<style>
+:root{--bg:#f5f6fa;--card:#fff;--tx:#1b1d2a;--mut:#6b7085;--ac:#5b3df5}
+@media(prefers-color-scheme:dark){:root{--bg:#14151d;--card:#1f2130;--tx:#f1f2f8;--mut:#9a9eb5}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding:16px}
+.w{max-width:640px;margin:auto}.c{background:var(--card);padding:18px;border-radius:14px;margin-bottom:14px}
+h1{font-size:1.25rem}h2{font-size:1rem;margin:0 0 10px}
+input{padding:11px;border-radius:8px;border:1px solid #8884;background:transparent;color:var(--tx);font-size:1rem;width:100%;margin-bottom:8px}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer;font-size:.95rem}
+button.s{background:#8883;color:var(--tx)}
+.r{display:flex;gap:8px;align-items:center;padding:10px 0;border-top:1px solid #8883;flex-wrap:wrap}
+.r b{flex:1;min-width:120px}.r small{color:var(--mut);display:block;font-weight:400}.g{display:flex;gap:8px}.g>*{flex:1}
+.m{color:var(--mut);font-size:.88rem}
+</style></head><body><div class="w">
+<h1>⚙️ Admin de créditos</h1>
+<div class="c"><h2>Novo cliente</h2>
+<div class="g"><input id="n" placeholder="Nome (ex.: João)"><input id="k" placeholder="Código (ex.: João 123)"></div>
+<input id="s" type="number" step="0.01" placeholder="Crédito inicial (R$)"><button onclick="add()">Adicionar</button></div>
+<div class="c"><h2>Clientes</h2><input id="q" placeholder="Buscar..." oninput="draw()"><div id="l"></div></div>
+<div class="c"><h2>Publicar</h2>
+<p class="m">1) Baixe o <b>creditos.json</b> e substitua o do seu site. 2) Guarde o backup, pois é ele que guarda os códigos.</p>
+<div class="g"><button onclick="pub()">⬇ creditos.json</button><button class="s" onclick="bk()">⬇ Backup</button></div>
+<p class="m" style="margin-top:12px">Restaurar backup:</p><input type="file" id="f" accept=".json" onchange="rest(this)"></div>
+</div>
+<script>
+const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+async function hash(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const brl=n=>n.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+let D=[];try{D=JSON.parse(localStorage.getItem("cred")||"[]")}catch(e){}
+const save=()=>{try{localStorage.setItem("cred",JSON.stringify(D))}catch(e){}draw()};
+function add(){const nome=n.value.trim(),cod=k.value.trim(),sal=parseFloat(s.value)||0;
+ if(!nome||!norm(cod))return alert("Preencha nome e código.");
+ if(D.some(x=>norm(x.cod)===norm(cod)))return alert("Esse código já existe.");
+ D.push({nome,cod,saldo:sal});n.value=k.value=s.value="";save()}
+function mov(i,sign){const v=parseFloat(prompt("Valor (R$):"));if(!v||v<=0)return;
+ D[i].saldo=Math.round((D[i].saldo+sign*v)*100)/100;if(D[i].saldo<0){D[i].saldo=0}save()}
+function setv(i){const v=parseFloat(prompt("Novo saldo (R$):",D[i].saldo));if(isNaN(v)||v<0)return;D[i].saldo=v;save()}
+function del(i){if(confirm("Remover "+D[i].nome+"?")){D.splice(i,1);save()}}
+function draw(){const t=norm(q.value);l.innerHTML=D.map((x,i)=>({x,i})).filter(({x})=>!t||norm(x.nome+x.cod).includes(t)).map(({x,i})=>
+ `<div class="r"><b>${x.nome}<small>${x.cod}</small></b><span>${brl(x.saldo)}</span>
+ <button onclick="mov(${i},1)">＋</button><button onclick="mov(${i},-1)">−</button><button class="s" onclick="setv(${i})">✎</button><button class="s" onclick="del(${i})">🗑</button></div>`).join("")||'<p class="m">Nenhum cliente.</p>'}
+function dl(name,obj){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:"application/json"}));a.download=name;a.click()}
+async function pub(){const c=[];for(const x of D)c.push({h:await hash(norm(x.cod)),nome:x.nome,saldo:x.saldo});
+ dl("creditos.json",{atualizado:new Date().toISOString().slice(0,10),clientes:c})}
+const bk=()=>dl("backup-creditos.json",D);
+function rest(el){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d)&&confirm("Substituir os dados atuais?")){D=d;save()}}catch(e){alert("Arquivo inválido")}};r.readAsText(el.files[0])}
+draw();
+</script></body></html>
