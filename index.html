@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consulta de Créditos</title>
+<style>
+  :root{--bg:#f4f5f7;--card:#fff;--text:#1c1e21;--muted:#6b7280;--accent:#2563eb;--ok:#15803d;--err:#b91c1c;--line:#d1d5db}
+  @media(prefers-color-scheme:dark){:root{--bg:#111318;--card:#1b1e25;--text:#f1f2f4;--muted:#9aa1ad;--accent:#6ea0ff;--ok:#4ade80;--err:#f87171;--line:#343944}}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .card{width:100%;max-width:420px;background:var(--card);border-radius:16px;padding:28px 22px;box-shadow:0 4px 24px rgba(0,0,0,.08)}
+  h1{margin:0 0 6px;font-size:1.4rem}
+  p.sub{margin:0 0 20px;color:var(--muted);font-size:.95rem}
+  input{width:100%;padding:14px;font-size:1rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)}
+  input:focus{outline:2px solid var(--accent);border-color:transparent}
+  button{width:100%;margin-top:12px;padding:14px;font-size:1rem;font-weight:600;border:0;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer}
+  #res{margin-top:20px;text-align:center;min-height:24px}
+  .val{font-size:2.2rem;font-weight:700;color:var(--ok)}
+  .lbl{color:var(--muted);font-size:.9rem}
+  .err{color:var(--err)}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Consulta de créditos</h1>
+  <p class="sub">Digite seu e-mail para ver seu saldo.</p>
+  <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="seu@email.com">
+  <button id="btn">Consultar</button>
+  <div id="res" aria-live="polite"></div>
+</div>
+<script>
+const ARQUIVO = "creditos.csv";
+let dados = null;
+
+function lerCSV(txt){
+  txt = txt.replace(/^\uFEFF/, "");
+  const primeira = txt.split(/\r?\n/)[0] || "";
+  const sep = (primeira.match(/;/g)||[]).length >= (primeira.match(/,/g)||[]).length && primeira.includes(";") ? ";" : ",";
+  const linhas = []; let campo = "", linha = [], aspas = false;
+  for (let i = 0; i < txt.length; i++){
+    const c = txt[i];
+    if (aspas){
+      if (c === '"' && txt[i+1] === '"'){ campo += '"'; i++; }
+      else if (c === '"') aspas = false;
+      else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep){ linha.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r"){
+      if (c === "\r" && txt[i+1] === "\n") i++;
+      linha.push(campo); campo = ""; linhas.push(linha); linha = [];
+    } else campo += c;
+  }
+  if (campo || linha.length){ linha.push(campo); linhas.push(linha); }
+  return linhas;
+}
+
+function paraNumero(s){
+  s = String(s).replace(/[R$\s]/g, "");
+  if (s.includes(",")) s = s.replace(/\./g, "").replace(",", ".");
+  const n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+async function carregar(){
+  const r = await fetch(ARQUIVO + "?v=" + Date.now(), {cache: "no-store"});
+  if (!r.ok) throw new Error("falha");
+  const linhas = lerCSV(await r.text());
+  const mapa = {};
+  for (const l of linhas){
+    const iEmail = l.findIndex(c => c.includes("@"));
+    if (iEmail < 0) continue;
+    const n = paraNumero(l[l.length - 1]);
+    if (n === null) continue;
+    mapa[l[iEmail].trim().toLowerCase()] = n;
+  }
+  return mapa;
+}
+
+const fmt = n => n.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+const res = document.getElementById("res");
+
+async function consultar(){
+  const email = document.getElementById("email").value.trim().toLowerCase();
+  if (!email){ res.innerHTML = '<span class="err">Digite seu e-mail.</span>'; return; }
+  res.textContent = "Consultando...";
+  try{
+    if (!dados) dados = await carregar();
+    if (email in dados){
+      res.innerHTML = '<div class="lbl">Seu crédito disponível</div><div class="val">' + fmt(dados[email]) + '</div>';
+    } else {
+      res.innerHTML = '<span class="err">E-mail não encontrado. Confira se digitou certo.</span>';
+    }
+  } catch(e){
+    dados = null;
+    res.innerHTML = '<span class="err">Não foi possível carregar os dados. Tente novamente.</span>';
+  }
+}
+document.getElementById("btn").addEventListener("click", consultar);
+document.getElementById("email").addEventListener("keydown", e => { if (e.key === "Enter") consultar(); });
+</script>
+</body>
+</html>
